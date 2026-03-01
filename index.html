@@ -652,12 +652,12 @@
   </div>
 
   <!-- Upload Zone -->
-  <div class="upload-zone" id="uploadZone">
+  <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
     <span class="upload-icon">🃏</span>
     <div class="upload-title">ハンドをアップロード</div>
     <div class="upload-sub">画像・動画をドラッグ＆ドロップ / PNG · JPG · MP4 · MOV</div>
-    <label for="fileInput" class="upload-btn" style="display:inline-block; cursor:pointer;">ファイルを選択</label>
-    <input type="file" id="fileInput" accept="image/*,video/*">
+    <div class="upload-btn">ファイルを選択</div>
+    <input type="file" id="fileInput" accept="image/*,video/*" style="display:none" onclick="event.stopPropagation()">
   </div>
 
   <!-- Preview -->
