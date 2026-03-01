@@ -103,6 +103,26 @@
   }
 
   /* API Key Panel */
+  .apikey-status {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    margin-top: 10px;
+    padding: 6px 10px;
+    border-radius: 2px;
+    display: none;
+  }
+  .apikey-status.saved {
+    display: block;
+    color: #2ecc71;
+    background: rgba(46,204,113,0.08);
+    border: 1px solid rgba(46,204,113,0.3);
+  }
+  .apikey-status.error {
+    display: block;
+    color: #e74c3c;
+    background: rgba(192,57,43,0.08);
+    border: 1px solid rgba(192,57,43,0.3);
+  }
   .apikey-panel {
     background: linear-gradient(135deg, rgba(10,31,10,0.8), rgba(17,26,17,0.9));
     border: 1px solid var(--border);
@@ -645,7 +665,10 @@
         <input type="password" id="apiKeyInput" placeholder="AIza..." autocomplete="off">
       </div>
       <button class="upload-btn" id="saveKeyBtn" onclick="saveApiKey()" style="margin-top:0; white-space:nowrap">保存</button>
+      <button class="upload-btn" id="editKeyBtn" onclick="editApiKey()" style="margin-top:0; white-space:nowrap; display:none;">編集</button>
+      <button class="upload-btn" id="deleteKeyBtn" onclick="deleteApiKey()" style="margin-top:0; white-space:nowrap; display:none; border-color:rgba(192,57,43,0.6); color:#e74c3c;">削除</button>
     </div>
+    <div class="apikey-status" id="apikeyStatus"></div>
     <div class="apikey-hint">
       <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a> でAPIキーを取得できます。キーはブラウザのメモリ内のみに保存されます。
     </div>
@@ -773,12 +796,45 @@
 
   function saveApiKey() {
     const val = document.getElementById('apiKeyInput').value.trim();
-    if (!val) return;
+    if (!val) {
+      showKeyStatus('APIキーを入力してください', 'error');
+      return;
+    }
     GEMINI_API_KEY = val;
-    document.getElementById('saveKeyBtn').textContent = '✓ 保存済';
-    document.getElementById('saveKeyBtn').style.background = 'rgba(46,204,113,0.15)';
-    document.getElementById('saveKeyBtn').style.color = '#2ecc71';
-    document.getElementById('saveKeyBtn').style.borderColor = 'rgba(46,204,113,0.4)';
+    document.getElementById('apiKeyInput').value = '●'.repeat(20);
+    document.getElementById('apiKeyInput').disabled = true;
+    document.getElementById('saveKeyBtn').style.display = 'none';
+    document.getElementById('editKeyBtn').style.display = 'inline-block';
+    document.getElementById('deleteKeyBtn').style.display = 'inline-block';
+    showKeyStatus('✓ APIキーが保存されました', 'saved');
+  }
+
+  function editApiKey() {
+    document.getElementById('apiKeyInput').value = GEMINI_API_KEY;
+    document.getElementById('apiKeyInput').disabled = false;
+    document.getElementById('apiKeyInput').focus();
+    document.getElementById('saveKeyBtn').style.display = 'inline-block';
+    document.getElementById('editKeyBtn').style.display = 'none';
+    document.getElementById('deleteKeyBtn').style.display = 'none';
+    document.getElementById('apikeyStatus').className = 'apikey-status';
+  }
+
+  function deleteApiKey() {
+    if (!confirm('APIキーを削除しますか？')) return;
+    GEMINI_API_KEY = '';
+    document.getElementById('apiKeyInput').value = '';
+    document.getElementById('apiKeyInput').disabled = false;
+    document.getElementById('saveKeyBtn').style.display = 'inline-block';
+    document.getElementById('editKeyBtn').style.display = 'none';
+    document.getElementById('deleteKeyBtn').style.display = 'none';
+    showKeyStatus('APIキーを削除しました', 'error');
+    setTimeout(() => { document.getElementById('apikeyStatus').className = 'apikey-status'; }, 2000);
+  }
+
+  function showKeyStatus(msg, type) {
+    const el = document.getElementById('apikeyStatus');
+    el.textContent = msg;
+    el.className = 'apikey-status ' + type;
   }
 
   // ── File Upload ──
@@ -935,11 +991,34 @@ ${contextText ? `【ゲーム情報】\nゲームタイプ: ${gameType}\n${conte
       console.error(err);
       document.getElementById('loadingArea').style.display = 'none';
       analyzeBtn.style.display = 'block';
-      alert(`エラーが発生しました:\n${err.message}\n\nAPIキーを確認してください。`);
+      
+      let msg = err.message || '不明なエラー';
+      if (msg.includes('API_KEY_INVALID') || msg.includes('400')) {
+        msg = 'APIキーが無効です。正しいGemini APIキーを入力してください。';
+        showKeyStatus('⚠ APIキーエラー — 編集して修正してください', 'error');
+      } else if (msg.includes('429')) {
+        msg = 'APIの利用制限に達しました。しばらく待ってから再試行してください。';
+      } else if (msg.includes('403')) {
+        msg = 'APIキーの権限がありません。Gemini APIが有効になっているか確認してください。';
+      }
+      
+      showErrorBanner(msg);
     }
   }
 
+  function showErrorBanner(msg) {
+    const existing = document.getElementById('errorBanner');
+    if (existing) existing.remove();
+    const banner = document.createElement('div');
+    banner.id = 'errorBanner';
+    banner.style.cssText = 'background:rgba(192,57,43,0.12);border:1px solid rgba(192,57,43,0.4);color:#e74c3c;padding:14px 20px;margin:10px 0;font-family:JetBrains Mono,monospace;font-size:12px;border-radius:2px;';
+    banner.innerHTML = '⚠ ' + msg;
+    document.getElementById('analyzeBtn').insertAdjacentElement('afterend', banner);
+  }
+
   function showResult(result) {
+    const existing = document.getElementById('errorBanner');
+    if (existing) existing.remove();
     document.getElementById('loadingArea').style.display = 'none';
     document.getElementById('resultPanel').style.display = 'block';
 
